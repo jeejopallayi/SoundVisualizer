@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GCRx Cymatics">
+<meta name="theme-color" content="#050508">
+<title>GCRx · Cymatics</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Rajdhani:wght@300;400;500&display=swap');
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --obs:#050508;--navy:#08091a;
+  --gold:#c9a84c;--goldb:#f0c96a;--goldd:#7a5e22;
+  --safe-top:max(env(safe-area-inset-top),14px);
+  --safe-bot:max(env(safe-area-inset-bottom),10px);
+}
+html,body{width:100%;height:100%;background:var(--obs);overflow:hidden;
+  font-family:'Rajdhani',sans-serif;color:rgba(255,255,255,0.85);
+  -webkit-tap-highlight-color:transparent;user-select:none}
+
+/* ── Canvases ── */
+canvas{position:fixed;inset:0;width:100%;height:100%;display:none}
+#canvas{display:block}
+
+/* ── Global UI overlay ── */
+#ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;
+  justify-content:space-between;
+  padding:var(--safe-top) 18px var(--safe-bot)}
+
+/* ── Header ── */
+#header{display:flex;align-items:flex-start;justify-content:space-between;
+  padding-top:var(--safe-top)}
+#brand{display:flex;flex-direction:column;gap:1px}
+#brand-name{font-family:'Cinzel',serif;font-size:12px;letter-spacing:.32em;
+  color:var(--gold);text-transform:uppercase}
+#brand-sub{font-size:9px;letter-spacing:.26em;color:var(--goldd);text-transform:uppercase}
+
+/* ── Meters panel (right of header) ── */
+#meters{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.meter-row{display:flex;align-items:baseline;gap:5px;justify-content:flex-end}
+.meter-lbl{font-size:7px;letter-spacing:.28em;text-transform:uppercase;color:rgba(201,168,76,.32)}
+.meter-val{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:300;
+  letter-spacing:.04em;color:var(--goldb);min-width:46px;text-align:right;line-height:1}
+.meter-unit{font-size:7px;letter-spacing:.2em;color:var(--goldd)}
+#hz-big{font-size:26px;font-weight:300;letter-spacing:.05em;color:var(--goldb);line-height:1}
+#hz-unit{font-size:9px;letter-spacing:.3em;color:var(--goldd);text-transform:uppercase}
+
+/* ── Footer ── */
+#footer{display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding-bottom:var(--safe-bot)}
+#vu-bar{width:110px;height:2px;background:rgba(201,168,76,.12);border-radius:1px;overflow:hidden}
+#vu-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--goldd),var(--goldb));
+  border-radius:1px;transition:width .05s linear}
+#modes{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;pointer-events:all}
+.mode-btn{font-family:'Rajdhani',sans-serif;font-size:9px;font-weight:500;
+  letter-spacing:.16em;text-transform:uppercase;padding:5px 10px;border-radius:18px;
+  border:1px solid var(--goldd);background:transparent;color:var(--goldd);
+  cursor:pointer;transition:all .2s;-webkit-appearance:none}
+.mode-btn.active{border-color:var(--gold);color:var(--gold);
+  background:rgba(201,168,76,.12);box-shadow:0 0 10px rgba(201,168,76,.2)}
+#mode-lbl{font-size:9px;letter-spacing:.34em;color:rgba(201,168,76,.35);text-transform:uppercase}
+
+/* ── Mic toggle ── */
+#mic-toggle{position:fixed;right:18px;top:calc(var(--safe-top) + 58px);
+  width:32px;height:32px;border-radius:50%;border:1px solid var(--goldd);
+  background:transparent;display:none;align-items:center;justify-content:center;
+  cursor:pointer;-webkit-appearance:none;pointer-events:all;z-index:60;
+  transition:border-color .2s,background .2s}
+#mic-toggle.visible{display:flex}
+#mic-toggle.muted{border-color:rgba(255,80,80,.6);background:rgba(255,80,80,.08)}
+#mic-toggle svg{width:14px;height:14px;fill:none;stroke-width:1.5;
+  stroke-linecap:round;stroke-linejoin:round}
+#mic-toggle:not(.muted) svg{stroke:var(--goldd)}
+#mic-toggle.muted svg{stroke:rgba(255,100,100,.8)}
+
+/* ── Overlays ── */
+#low-sig-warn,#mic-inactive-overlay{
+  position:fixed;pointer-events:none;z-index:55;
+  font-family:'Rajdhani',sans-serif;text-transform:uppercase;
+  opacity:0;transition:opacity .5s ease}
+#low-sig-warn{bottom:100px;left:50%;transform:translateX(-50%);
+  font-size:10px;letter-spacing:.26em;color:rgba(201,168,76,.6);
+  background:rgba(5,5,8,.85);padding:6px 18px;border-radius:18px;
+  border:1px solid rgba(201,168,76,.18);white-space:nowrap}
+#low-sig-warn.visible{opacity:1}
+#mic-inactive-overlay{inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:10px;background:rgba(5,5,8,.35)}
+#mic-inactive-overlay.visible{opacity:1}
+#mic-inactive-overlay svg{width:30px;height:30px;fill:none;stroke:rgba(201,168,76,.4);
+  stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#mic-inactive-overlay span{font-size:10px;letter-spacing:.36em;color:rgba(201,168,76,.4)}
+
+#tap-hint{position:fixed;bottom:152px;left:50%;transform:translateX(-50%);
+  font-size:9px;letter-spacing:.28em;text-transform:uppercase;
+  color:rgba(201,168,76,.2);pointer-events:none;opacity:1;transition:opacity 1.2s;
+  white-space:nowrap}
+#tap-hint.gone{opacity:0}
+
+/* ── Start screen ── */
+#start-screen{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:30px;
+  background:radial-gradient(ellipse at center,#0d0e1f 0%,var(--obs) 70%);
+  transition:opacity .6s ease}
+#start-screen.hidden{opacity:0;pointer-events:none}
+#start-title{font-family:'Cinzel',serif;font-size:26px;letter-spacing:.25em;
+  color:var(--gold);text-transform:uppercase;text-align:center}
+.ssub{font-size:11px;letter-spacing:.3em;color:var(--goldd);
+  text-transform:uppercase;text-align:center}
+#start-btn{width:80px;height:80px;border-radius:50%;border:1.5px solid var(--gold);
+  background:transparent;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;position:relative;-webkit-appearance:none;
+  pointer-events:all;transition:transform .15s;
+  box-shadow:0 0 28px rgba(201,168,76,.14),inset 0 0 18px rgba(201,168,76,.05)}
+#start-btn::before,#start-btn::after{content:'';position:absolute;border-radius:50%;
+  border:1px solid rgba(201,168,76,.16);animation:pring 2.5s ease-out infinite}
+#start-btn::before{inset:-9px}
+#start-btn::after{inset:-20px;animation-delay:.55s}
+#start-btn:active{transform:scale(.93)}
+@keyframes pring{0%{transform:scale(1);opacity:1}100%{transform:scale(1.4);opacity:0}}
+.mic-svg{width:26px;height:26px;fill:none;stroke:var(--gold);stroke-width:1.5;
+  stroke-linecap:round;stroke-linejoin:round}
+
+/* ── Spectrum axis ── */
+#spec-axis{position:fixed;left:0;right:0;display:none;pointer-events:none;z-index:10}
+#spec-axis.visible{display:block}
+.sax-lbl{position:absolute;font-size:8px;letter-spacing:.1em;
+  color:rgba(201,168,76,.3);transform:translateX(-50%);white-space:nowrap}
+
+/* ── Spectrum prominent readout ── */
+#prom-panel{position:fixed;left:0;right:0;display:none;
+  flex-direction:column;align-items:center;gap:1px;pointer-events:none;z-index:10;
+  padding-top:calc(var(--safe-top) + 54px)}
+#prom-panel.visible{display:flex}
+#prom-hz{font-family:'Rajdhani',sans-serif;font-size:34px;font-weight:300;
+  letter-spacing:.04em;color:var(--goldb);line-height:1}
+#prom-note{font-size:13px;font-weight:500;letter-spacing:.1em;color:var(--gold)}
+#prom-db{font-size:9px;letter-spacing:.28em;color:rgba(201,168,76,.42);text-transform:uppercase}
+
+/* ── Tooltip ── */
+#tooltip{position:fixed;pointer-events:none;z-index:200;
+  font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:500;
+  letter-spacing:.16em;text-transform:uppercase;
+  color:var(--goldb);background:rgba(5,5,8,.9);
+  border:1px solid rgba(201,168,76,.28);border-radius:10px;padding:6px 14px;
+  box-shadow:0 0 14px rgba(201,168,76,.1);opacity:0;transition:opacity .12s;
+  white-space:nowrap;line-height:1.7}
+
+/* ── EMF UI ── */
+#emf-ui{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;
+  justify-content:space-between;pointer-events:none;
+  padding:calc(var(--safe-top) + 4px) 22px var(--safe-bot)}
+#emf-ui.visible{display:flex}
+#emf-header{display:flex;flex-direction:column;gap:5px;
+  padding-top:56px;align-self:flex-end;text-align:right}
+.emf-row{display:flex;align-items:baseline;gap:5px;justify-content:flex-end}
+.emf-lbl{font-size:7px;letter-spacing:.3em;text-transform:uppercase;color:rgba(201,168,76,.32)}
+.emf-val{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:300;
+  letter-spacing:.04em;color:var(--goldb);min-width:50px;text-align:right;transition:color .3s}
+.emf-val.hot{color:#ff6b6b}
+.emf-unit{font-size:7px;letter-spacing:.2em;color:var(--goldd)}
+#emf-footer{display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:all}
+.emf-btn{font-family:'Rajdhani',sans-serif;font-size:10px;font-weight:500;
+  letter-spacing:.24em;text-transform:uppercase;padding:8px 22px;border-radius:20px;
+  border:1px solid var(--goldd);background:transparent;color:var(--goldd);
+  cursor:pointer;transition:all .2s;-webkit-appearance:none;width:190px;text-align:center}
+.emf-btn:not([disabled]):hover,.emf-btn.active{border-color:var(--gold);color:var(--gold);
+  background:rgba(201,168,76,.1);box-shadow:0 0 10px rgba(201,168,76,.16)}
+.emf-btn[disabled]{opacity:.3;cursor:default}
+.emf-btn.recording{border-color:#ff6b6b;color:#ff6b6b;background:rgba(255,107,107,.08);
+  animation:epulse 1.2s ease-in-out infinite}
+@keyframes epulse{0%,100%{box-shadow:0 0 6px rgba(255,107,107,.2)}50%{box-shadow:0 0 20px rgba(255,107,107,.5)}}
+#emf-status{text-align:center;font-size:8px;letter-spacing:.3em;
+  text-transform:uppercase;color:rgba(201,168,76,.32);min-height:13px}
+</style>
+</head>
+<body>
+
+<!-- Start screen -->
+<div id="start-screen">
+  <div style="font-family:'Cinzel',serif;font-size:12px;letter-spacing:.38em;color:var(--gold)">GROOVE CRAFTRIX</div>
+  <div><div id="start-title">Cymatics</div>
+  <div class="ssub" style="margin-top:8px">Sound Made Visible</div></div>
+  <button id="start-btn">
+    <svg class="mic-svg" viewBox="0 0 24 24">
+      <rect x="9" y="2" width="6" height="12" rx="3"/>
+      <path d="M5 10a7 7 0 0 0 14 0"/>
+      <line x1="12" y1="17" x2="12" y2="22"/>
+      <line x1="8" y1="22" x2="16" y2="22"/>
+    </svg>
+  </button>
+  <div class="ssub">Tap to activate microphone</div>
+</div>
+
+<!-- Canvases -->
+<canvas id="canvas"></canvas>
+<canvas id="spec-canvas"></canvas>
+<canvas id="holo-canvas"></canvas>
+<canvas id="emf-canvas"></canvas>
+<canvas id="mesh-canvas"></canvas>
+<canvas id="stereo-canvas"></canvas>
+
+<!-- Mic inactive overlay (all modes) -->
+<div id="mic-inactive-overlay">
+  <svg viewBox="0 0 24 24">
+    <rect x="9" y="2" width="6" height="12" rx="3" opacity=".4"/>
+    <path d="M5 10a7 7 0 0 0 14 0" opacity=".4"/>
+    <line x1="12" y1="17" x2="12" y2="22" opacity=".4"/>
+    <line x1="8" y1="22" x2="16" y2="22" opacity=".4"/>
+    <line x1="3" y1="3" x2="21" y2="21"/>
+  </svg>
+  <span>Mic Inactive</span>
+</div>
+
+<!-- Spectrum elements -->
+<div id="spec-axis"></div>
+<div id="prom-panel">
+  <div style="font-size:8px;letter-spacing:.34em;text-transform:uppercase;color:rgba(201,168,76,.35)">Prominent Frequency</div>
+  <div style="display:flex;align-items:baseline;gap:9px">
+    <div id="prom-hz">—</div>
+    <div style="display:flex;flex-direction:column;gap:0">
+      <div id="prom-note"></div>
+      <div style="font-size:8px;letter-spacing:.24em;color:var(--goldd)">Hz</div>
+    </div>
+  </div>
+  <div id="prom-db">—</div>
+</div>
+
+<!-- Tooltip (spectrum + mesh hover) -->
+<div id="tooltip"></div>
+
+<!-- EMF UI -->
+<div id="emf-ui">
+  <div id="emf-header">
+    <div class="emf-row"><span class="emf-lbl">Compass Δ</span><span id="emf-compass" class="emf-val">—</span><span class="emf-unit">°</span></div>
+    <div class="emf-row"><span class="emf-lbl">Accel</span><span id="emf-accel" class="emf-val">—</span><span class="emf-unit">m/s²</span></div>
+    <div class="emf-row"><span class="emf-lbl">Field Est</span><span id="emf-field" class="emf-val">—</span><span class="emf-unit">µT est</span></div>
+    <div class="emf-row"><span class="emf-lbl">Synth Note</span><span id="emf-note" class="emf-val">—</span></div>
+  </div>
+  <div id="emf-footer">
+    <button id="emf-start-btn" class="emf-btn">Activate Sensors</button>
+    <button id="emf-export-btn" class="emf-btn" disabled>Export Wavetable</button>
+  </div>
+  <div id="emf-status"></div>
+</div>
+
+<!-- Mic toggle -->
+<button id="mic-toggle" title="Toggle microphone">
+  <svg id="mic-on-icon" viewBox="0 0 24 24">
+    <rect x="9" y="2" width="6" height="12" rx="3"/>
+    <path d="M5 10a7 7 0 0 0 14 0"/>
+    <line x1="12" y1="17" x2="12" y2="22"/>
+    <line x1="8" y1="22" x2="16" y2="22"/>
+  </svg>
+  <svg id="mic-off-icon" viewBox="0 0 24 24" style="display:none">
+    <rect x="9" y="2" width="6" height="12" rx="3" opacity=".4"/>
+    <path d="M5 10a7 7 0 0 0 14 0" opacity=".4"/>
+    <line x1="12" y1="17" x2="12" y2="22" opacity=".4"/>
+    <line x1="8" y1="22" x2="16" y2="22" opacity=".4"/>
+    <line x1="3" y1="3" x2="21" y2="21"/>
+  </svg>
+</button>
+
+<!-- Low signal warning -->
+<div id="low-sig-warn">Signal too low — increase volume</div>
+<div id="tap-hint">Tap to change colour</div>
+
+<!-- Main UI -->
+<div id="ui">
+  <div id="header">
+    <div id="brand">
+      <div id="brand-name">GCRx</div>
+      <div id="brand-sub">Cymatics</div>
+    </div>
+    <!-- Meters panel -->
+    <div id="meters">
+      <div style="display:flex;align-items:baseline;gap:5px;justify-content:flex-end">
+        <div id="hz-big">—</div>
+        <div style="display:flex;flex-direction:column;gap:0">
+          <div id="hz-unit">Hz · Peak</div>
+        </div>
+      </div>
+      <div class="meter-row">
+        <span class="meter-lbl">Peak</span>
+        <span class="meter-val" id="m-peak">—</span>
+        <span class="meter-unit">dBFS</span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-lbl">RMS</span>
+        <span class="meter-val" id="m-rms">—</span>
+        <span class="meter-unit">dBFS</span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-lbl">SPL</span>
+        <span class="meter-val" id="m-spl">—</span>
+        <span class="meter-unit">dB est</span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-lbl">LUFS</span>
+        <span class="meter-val" id="m-lufs">—</span>
+        <span class="meter-unit">LUFS</span>
+      </div>
+    </div>
+  </div>
+  <div id="footer">
+    <div id="vu-bar"><div id="vu-fill"></div></div>
+    <div id="modes">
+      <button class="mode-btn active" data-mode="chladni">Chladni</button>
+      <button class="mode-btn" data-mode="radial">Radial</button>
+      <button class="mode-btn" data-mode="liquid">Liquid</button>
+      <button class="mode-btn" data-mode="spectrum">Spectrum</button>
+      <button class="mode-btn" data-mode="hologram">Hologram</button>
+      <button class="mode-btn" data-mode="emf">EMF</button>
+      <button class="mode-btn" data-mode="mesh">3D Mesh</button>
+      <button class="mode-btn" data-mode="stereo">Stereo</button>
+    </div>
+    <div id="mode-lbl">Chladni Plate</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ── roundRect polyfill for iOS < 15.4 ────────────────────────────────────────
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+    const R = Math.min(r, w/2, h/2);
+    this.moveTo(x+R,y); this.lineTo(x+w-R,y);
+    this.quadraticCurveTo(x+w,y,x+w,y+R);
+    this.lineTo(x+w,y+h-R); this.quadraticCurveTo(x+w,y+h,x+w-R,y+h);
+    this.lineTo(x+R,y+h); this.quadraticCurveTo(x,y+h,x,y+h-R);
+    this.lineTo(x,y+R); this.quadraticCurveTo(x,y,x+R,y);
+    this.closePath();
+  };
+}
+
+// ── DOM refs ──────────────────────────────────────────────────────────────────
+const canvas      = document.getElementById('canvas');       const ctx  = canvas.getContext('2d');
+const specCanvas  = document.getElementById('spec-canvas');  const sctx = specCanvas.getContext('2d');
+const holoCanvas  = document.getElementById('holo-canvas');  const hctx = holoCanvas.getContext('2d');
+const emfCanvas   = document.getElementById('emf-canvas');   const ectx = emfCanvas.getContext('2d');
+const meshCanvas  = document.getElementById('mesh-canvas');  const mctx = meshCanvas.getContext('2d');
+const stereoCanvas= document.getElementById('stereo-canvas');const stctx= stereoCanvas.getContext('2d');
+
+const hzBig       = document.getElementById('hz-big');
+const mPeak       = document.getElementById('m-peak');
+const mRMS        = document.getElementById('m-rms');
+const mSPL        = document.getElementById('m-spl');
+const mLUFS       = document.getElementById('m-lufs');
+const vuFill      = document.getElementById('vu-fill');
+const modeLblEl   = document.getElementById('mode-lbl');
+const tapHint     = document.getElementById('tap-hint');
+const warnEl      = document.getElementById('low-sig-warn');
+const micOvEl     = document.getElementById('mic-inactive-overlay');
+const specAxisEl  = document.getElementById('spec-axis');
+const promPanel   = document.getElementById('prom-panel');
+const promHzEl    = document.getElementById('prom-hz');
+const promNoteEl  = document.getElementById('prom-note');
+const promDbEl    = document.getElementById('prom-db');
+const tooltip     = document.getElementById('tooltip');
+const emfUI       = document.getElementById('emf-ui');
+const emfCompassEl= document.getElementById('emf-compass');
+const emfAccelEl  = document.getElementById('emf-accel');
+const emfFieldEl  = document.getElementById('emf-field');
+const emfNoteEl   = document.getElementById('emf-note');
+const emfStatusEl = document.getElementById('emf-status');
+const emfStartBtn = document.getElementById('emf-start-btn');
+const emfExportBtn= document.getElementById('emf-export-btn');
+const micToggleBtn= document.getElementById('mic-toggle');
+
+// ── App state ─────────────────────────────────────────────────────────────────
+let analyser, dataArray, bufferLength, sampleRate;
+let timeDomain;      // Uint8Array for waveform / stereo
+let micTrack = null;
+let micMuted = false;
+let mode     = 'chladni';
+let colorIdx = 0;
+let hintDone = false;
+let lastPeakHz = 0;
+let warnFrames = 0;
+
+// Meter state
+let lufsInteg = -70;  // integrated LUFS (slow IIR)
+let splSmooth = 0;
+
+const MODES = {
+  chladni:'Chladni Plate', radial:'Radial Ring', liquid:'Liquid Field',
+  spectrum:'Frequency Spectrum', hologram:'Holographic Field',
+  emf:'EMF Field Scanner', mesh:'3D Mesh Spectrogram', stereo:'Stereo Field',
+};
+
+const PALETTES = [
+  {primary:'#c9a84c',secondary:'#f0c96a',bg:'#050508'},
+  {primary:'#00e5ff',secondary:'#80ffff',bg:'#020d14'},
+  {primary:'#ff6b35',secondary:'#ffba08',bg:'#0d0500'},
+  {primary:'#b388ff',secondary:'#ea80fc',bg:'#07020d'},
+  {primary:'#69f0ae',secondary:'#b9f6ca',bg:'#011208'},
+];
+let pal = PALETTES[0];
+
+// ── Resize ────────────────────────────────────────────────────────────────────
+function resizeC(c, c2d){
+  const dpr = devicePixelRatio||1;
+  c.width = innerWidth*dpr; c.height = innerHeight*dpr;
+  c.style.width = innerWidth+'px'; c.style.height = innerHeight+'px';
+  c2d.scale(dpr,dpr);
+}
+function resizeAll(){
+  resizeC(canvas,ctx); resizeC(specCanvas,sctx); resizeC(holoCanvas,hctx);
+  resizeC(emfCanvas,ectx); resizeC(meshCanvas,mctx); resizeC(stereoCanvas,stctx);
+  buildSpecAxis(); meshBinMap=null; resizeSpecAmpMap();
+}
+window.addEventListener('resize', resizeAll);
+// resizeAll() is called after all let/const declarations below to avoid TDZ errors
+const W=()=>innerWidth, H=()=>innerHeight;
+
+// ── Audio init ────────────────────────────────────────────────────────────────
+document.getElementById('start-btn').addEventListener('click', ()=>{
+  const AC = window.AudioContext||window.webkitAudioContext;
+  const ac = new AC();
+  sampleRate = ac.sampleRate;
+
+  navigator.mediaDevices.getUserMedia({
+    audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}
+  })
+  .then(stream=>{
+    micTrack = stream.getAudioTracks()[0];
+    const src = ac.createMediaStreamSource(stream);
+    analyser  = ac.createAnalyser();
+    analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = 0.80;
+    src.connect(analyser);
+    bufferLength = analyser.frequencyBinCount;
+    dataArray    = new Uint8Array(bufferLength);
+    timeDomain   = new Uint8Array(analyser.fftSize);
+
+    document.getElementById('start-screen').classList.add('hidden');
+    setTimeout(()=>document.getElementById('start-screen').style.display='none',700);
+    micToggleBtn.classList.add('visible');
+    buildSpecAxis(); meshBinMap=null; resizeSpecAmpMap();
+    requestAnimationFrame(draw);
+  })
+  .catch(err=>{
+    const msg = (err.name==='NotAllowedError'||err.name==='PermissionDeniedError')
+      ? 'Microphone permission denied.\n\nOn iPhone: Settings → Safari → Microphone → Allow, then reload.'
+      : `Microphone error: ${err.name}: ${err.message}\n\nPlease reload and try again.`;
+    alert(msg);
+  });
+});
+
+// ── Mic toggle ────────────────────────────────────────────────────────────────
+micToggleBtn.addEventListener('click', ()=>{
+  micMuted = !micMuted;
+  if (micTrack) micTrack.enabled = !micMuted;
+  micToggleBtn.classList.toggle('muted', micMuted);
+  document.getElementById('mic-on-icon').style.display  = micMuted ? 'none'  : 'block';
+  document.getElementById('mic-off-icon').style.display = micMuted ? 'block' : 'none';
+  micOvEl.classList.toggle('visible', micMuted);
+});
+
+// ── Mode switching ────────────────────────────────────────────────────────────
+document.querySelectorAll('.mode-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    mode = btn.dataset.mode;
+    modeLblEl.textContent = MODES[mode];
+
+    const isSpec   = mode==='spectrum';
+    const isHolo   = mode==='hologram';
+    const isEMF    = mode==='emf';
+    const isMesh   = mode==='mesh';
+    const isStereo = mode==='stereo';
+    const isCyma   = !isSpec&&!isHolo&&!isEMF&&!isMesh&&!isStereo;
+
+    canvas.style.display       = isCyma   ? 'block' : 'none';
+    specCanvas.style.display   = isSpec   ? 'block' : 'none';
+    holoCanvas.style.display   = isHolo   ? 'block' : 'none';
+    emfCanvas.style.display    = isEMF    ? 'block' : 'none';
+    meshCanvas.style.display   = isMesh   ? 'block' : 'none';
+    stereoCanvas.style.display = isStereo ? 'block' : 'none';
+
+    emfUI.classList.toggle('visible', isEMF);
+    specAxisEl.classList.toggle('visible', isSpec);
+    promPanel.classList.toggle('visible', isSpec);
+    tapHint.style.display = (isSpec||isEMF) ? 'none' : '';
+    hideTooltip();
+  });
+});
+
+// ── Palette tap ───────────────────────────────────────────────────────────────
+function cyclePal(){
+  colorIdx=(colorIdx+1)%PALETTES.length; pal=PALETTES[colorIdx];
+  if(!hintDone){tapHint.classList.add('gone');hintDone=true;}
+}
+[canvas,specCanvas,holoCanvas,meshCanvas,stereoCanvas].forEach(c=>c.addEventListener('click',cyclePal));
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function hexRgb(h){return`${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)}`}
+
+function getRMS(){
+  let s=0;
+  for(let i=0;i<bufferLength;i++){const v=(dataArray[i]-128)/128;s+=v*v;}
+  return Math.sqrt(s/bufferLength);
+}
+
+function freqToNote(hz){
+  if(hz<20||hz>20000) return '';
+  const notes=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+  const semis=Math.round(12*Math.log2(hz/440))+69;
+  if(semis<0||semis>127) return '';
+  return notes[semis%12]+(Math.floor(semis/12)-1);
+}
+
+// ── Warning (debounced) ───────────────────────────────────────────────────────
+function updateWarn(rms,peakVal){
+  if(micMuted){warnFrames=0;warnEl.classList.remove('visible');return;}
+  if(peakVal<24&&rms<0.018) warnFrames=90;
+  else warnFrames=Math.max(0,warnFrames-1);
+  warnEl.classList.toggle('visible',warnFrames>0);
+}
+
+// ── Peak detection ────────────────────────────────────────────────────────────
+const ABS_FLOOR=38, PROMINENCE=12, RMS_GATE=0.025;
+function findTruePeak(rms){
+  if(rms<RMS_GATE) return null;
+  const lim=Math.floor(bufferLength*0.5), WIN=8;
+  let bestBin=-1, bestVal=0;
+  for(let i=WIN+1;i<lim-WIN;i++){
+    const v=dataArray[i];
+    if(v<ABS_FLOOR) continue;
+    if(v<=dataArray[i-1]||v<=dataArray[i+1]) continue;
+    let sum=0;
+    for(let j=i-WIN;j<=i+WIN;j++) if(j!==i) sum+=dataArray[j];
+    if(v-sum/(WIN*2)<PROMINENCE) continue;
+    if(v>bestVal){bestVal=v;bestBin=i;}
+  }
+  return bestBin>0?{bin:bestBin,val:bestVal}:null;
+}
+
+// ── Meters ────────────────────────────────────────────────────────────────────
+// All computed from the same dataArray read per frame — no extra DSP passes.
+function updateMeters(rms, peakVal){
+  if(micMuted){
+    hzBig.textContent='—'; mPeak.textContent='—';
+    mRMS.textContent='—'; mSPL.textContent='—'; mLUFS.textContent='—';
+    return;
+  }
+  // Peak dBFS
+  const peakDb = peakVal>0 ? (20*Math.log10(peakVal/255)).toFixed(1) : '—';
+  mPeak.textContent = peakVal>0 ? peakDb : '—';
+
+  // RMS dBFS
+  const rmsDb = rms>0.0001 ? (20*Math.log10(rms)).toFixed(1) : '—';
+  mRMS.textContent = rms>0.0001 ? rmsDb : '—';
+
+  // SPL estimate: mic RMS → approximate dB SPL
+  // Assumes typical phone mic sensitivity ~-42 dBV/Pa, 94 dB SPL ref.
+  // This is a rough relative indicator, not a calibrated reading.
+  if(rms>0.0001){
+    splSmooth += (rms - splSmooth)*0.08;
+    const spl = Math.max(0, 94 + 20*Math.log10(Math.max(splSmooth,1e-6)));
+    mSPL.textContent = spl.toFixed(1);
+  } else {
+    mSPL.textContent='—';
+  }
+
+  // LUFS estimate: integrated loudness (ITU-R BS.1770 simplified — K-weighted
+  // approximation using RMS with slow integration, no full filter chain).
+  if(rms>0.0001){
+    const instant = -0.691 + 10*Math.log10(Math.max(rms*rms,1e-10));
+    lufsInteg += (instant - lufsInteg)*0.003;
+    mLUFS.textContent = lufsInteg.toFixed(1);
+  } else {
+    mLUFS.textContent='—';
+  }
+}
+
+// ── Spectrum infrastructure ───────────────────────────────────────────────────
+let specAmpMap = new Float32Array(2048);
+let specBaseline = 0;
+let specGain = 0;
+
+const SPEC_PEAK  = new Float32Array(2048);
+const SPEC_DECAY = new Float32Array(2048);
+
+function resizeSpecAmpMap(){ specAmpMap = new Float32Array(Math.ceil(innerWidth+4)); }
+
+function buildSpecAxis(){
+  if(!sampleRate) return;
+  specAxisEl.innerHTML='';
+  specAxisEl.style.top = Math.round(H()-100)+'px'; // just above footer
+
+  const w=W(), nyq=sampleRate/2;
+  const minL=Math.log10(20), maxL=Math.log10(nyq);
+  [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(f=>{
+    if(f>nyq) return;
+    const x=((Math.log10(f)-minL)/(maxL-minL))*w;
+    const el=document.createElement('div');
+    el.className='sax-lbl'; el.style.left=x+'px';
+    el.textContent=f>=1000?(f/1000)+'k':f+'';
+    specAxisEl.appendChild(el);
+  });
+}
+
+function updateProminentReadout(peak){
+  if(!peak){promHzEl.textContent='—';promNoteEl.textContent='';promDbEl.textContent='—';return;}
+  const hz=Math.round(peak.bin*sampleRate/analyser.fftSize);
+  const db=(20*Math.log10(Math.max(peak.val/255,1e-6))).toFixed(1);
+  promHzEl.textContent=hz.toLocaleString();
+  promNoteEl.textContent=freqToNote(hz);
+  promDbEl.textContent=db+' dBFS';
+}
+
+// ── Tooltip ───────────────────────────────────────────────────────────────────
+function showTooltip(x,y,freqHz,ampOverride){
+  const px   = Math.max(0,Math.min(Math.round(x),specAmpMap.length-1));
+  const amp  = ampOverride!==undefined ? ampOverride : specAmpMap[px];
+  const note = freqToNote(freqHz);
+
+  let levelStr='—';
+  if(specBaseline>0 && y<specBaseline && amp>0.0001){
+    levelStr=`<span style="color:var(--goldb)">${(20*Math.log10(Math.max(amp,1e-6))).toFixed(1)} dBFS</span>`;
+  }
+  tooltip.innerHTML=
+    `<span style="color:var(--gold)">${Math.round(freqHz).toLocaleString()} Hz</span>`+
+    (note?`&ensp;<span style="color:rgba(201,168,76,.4)">·</span>&ensp;<span style="color:var(--goldb)">${note}</span>`:'')+
+    `<br><span style="font-size:9px;color:rgba(201,168,76,.4)">LEVEL&ensp;</span>${levelStr}`;
+
+  const TW=200,TH=52;
+  let tx=x-TW/2, ty=y-TH-14;
+  if(ty<6) ty=y+18;
+  tooltip.style.left=Math.max(8,Math.min(tx,innerWidth-TW-8))+'px';
+  tooltip.style.top=ty+'px';
+  tooltip.style.opacity='1';
+}
+function hideTooltip(){tooltip.style.opacity='0';}
+
+// Spec canvas events
+function onSpecPointer(e){
+  if(mode!=='spectrum'||!analyser) return;
+  e.preventDefault();
+  const cx=e.touches?e.touches[0].clientX:e.clientX;
+  const cy=e.touches?e.touches[0].clientY:e.clientY;
+  const nyq=sampleRate/2;
+  const minL=Math.log10(20),maxL=Math.log10(nyq);
+  const norm=Math.max(0,Math.min(1,cx/innerWidth));
+  const hz=Math.pow(10,minL+norm*(maxL-minL));
+  showTooltip(cx,cy,hz);
+}
+specCanvas.addEventListener('mousemove', onSpecPointer,{passive:false});
+specCanvas.addEventListener('touchstart',onSpecPointer,{passive:false});
+specCanvas.addEventListener('touchmove', onSpecPointer,{passive:false});
+specCanvas.addEventListener('mouseleave',hideTooltip);
+specCanvas.addEventListener('touchend',  hideTooltip);
+
+// Mesh canvas tooltip
+function onMeshPointer(e){
+  if(mode!=='mesh'||!analyser||!meshBinMap) return;
+  e.preventDefault();
+  const cx=e.touches?e.touches[0].clientX:e.clientX;
+  const cy=e.touches?e.touches[0].clientY:e.clientY;
+  // Map x → frequency (same log scale)
+  const nyq=sampleRate/2;
+  const minL=Math.log10(20),maxL=Math.log10(nyq);
+  const norm=Math.max(0,Math.min(1,cx/innerWidth));
+  const hz=Math.pow(10,minL+norm*(maxL-minL));
+  // Map to bin and get amplitude
+  const bin=Math.max(0,Math.min(Math.round(hz*analyser.fftSize/sampleRate),bufferLength-1));
+  const amp=dataArray[bin]/255;
+  // Force baseline to screen bottom so level always shows
+  specBaseline=innerHeight;
+  showTooltip(cx,cy,hz,amp);
+}
+meshCanvas.addEventListener('mousemove', onMeshPointer,{passive:false});
+meshCanvas.addEventListener('touchstart',onMeshPointer,{passive:false});
+meshCanvas.addEventListener('touchmove', onMeshPointer,{passive:false});
+meshCanvas.addEventListener('mouseleave',hideTooltip);
+meshCanvas.addEventListener('touchend',  hideTooltip);
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ── ACOUSTIC CHLADNI ──────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+const C_PLATE = 220/(4+9);
+const PLATE_MODES=(()=>{
+  const l=[];
+  for(let m=1;m<=10;m++) for(let n=1;n<=10;n++) if(m!==n) l.push({m,n,freq:C_PLATE*(m*m+n*n)});
+  return l.sort((a,b)=>a.freq-b.freq);
+})();
+
+function freqToPlateMode(hz){
+  let best=PLATE_MODES[0],d=Infinity;
+  for(const p of PLATE_MODES){const dd=Math.abs(p.freq-hz);if(dd<d){d=dd;best=p;}}
+  return best;
+}
+function getTopPeaks(n,minAmp){
+  const binHz=sampleRate/analyser.fftSize, limit=Math.floor(bufferLength*0.75), peaks=[];
+  for(let i=2;i<limit-1;i++){
+    const v=dataArray[i];
+    if(v>=minAmp&&v>=dataArray[i-1]&&v>=dataArray[i+1]) peaks.push({hz:i*binHz,amp:v/255});
+  }
+  return peaks.sort((a,b)=>b.amp-a.amp).slice(0,n);
+}
+const NUM_V=3;
+const voices=Array.from({length:NUM_V},(_,i)=>({mS:2+i,nS:3+i,mT:2+i,nT:3+i,wS:0,wT:0}));
+
+function drawChladni(rms,peakVal){
+  const w=W(),h=H(),cx=w/2,cy=h/2;
+  const half=Math.min(w,h)*0.45,STEP=4;
+  const NODAL=0.11,GLOW=0.27;
+  const bright=0.52+Math.min(rms*3.8,0.48);
+  const peaks=getTopPeaks(NUM_V,24);
+  const lspd=0.016+rms*0.032;
+  for(let v=0;v<NUM_V;v++){
+    const vx=voices[v];
+    if(v<peaks.length){const pm=freqToPlateMode(peaks[v].hz);vx.mT=pm.m;vx.nT=pm.n;vx.wT=peaks[v].amp;}
+    else vx.wT=0;
+    vx.mS+=(vx.mT-vx.mS)*lspd; vx.nS+=(vx.nT-vx.nS)*lspd; vx.wS+=(vx.wT-vx.wS)*0.07;
+  }
+  ctx.fillStyle=pal.bg; ctx.fillRect(0,0,w,h);
+  const rgb=hexRgb(pal.primary),rgb2=hexRgb(pal.secondary);
+  for(let px=-half;px<=half;px+=STEP){
+    for(let py=-half;py<=half;py+=STEP){
+      const xn=px/half,yn=py/half;
+      let tv=0,tw=0;
+      for(let v=0;v<NUM_V;v++){
+        const vx=voices[v]; if(vx.wS<0.01) continue;
+        tv+=Math.abs(Math.cos(vx.mS*Math.PI*xn)*Math.cos(vx.nS*Math.PI*yn)-Math.cos(vx.nS*Math.PI*xn)*Math.cos(vx.mS*Math.PI*yn))*vx.wS;
+        tw+=vx.wS;
+      }
+      if(tw<0.01){const m=voices[0].mS,n=voices[0].nS;tv=Math.abs(Math.cos(m*Math.PI*xn)*Math.cos(n*Math.PI*yn)-Math.cos(n*Math.PI*xn)*Math.cos(m*Math.PI*yn));tw=1;}
+      const dist=tv/tw;
+      if(dist<NODAL){ctx.fillStyle=`rgba(${rgb},${((1-dist/NODAL)*bright).toFixed(3)})`;ctx.fillRect(cx+px,cy+py,STEP,STEP);}
+      else if(dist<GLOW){const t=1-(dist-NODAL)/(GLOW-NODAL);ctx.fillStyle=`rgba(${rgb2},${(t*t*0.17*bright).toFixed(3)})`;ctx.fillRect(cx+px,cy+py,STEP,STEP);}
+    }
+  }
+  if(rms>0.09){const g=ctx.createRadialGradient(cx,cy,0,cx,cy,half*0.55);g.addColorStop(0,`rgba(${rgb2},${(rms*0.16).toFixed(3)})`);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
+}
+
+// ── RADIAL ────────────────────────────────────────────────────────────────────
+function drawRadial(rms){
+  const w=W(),h=H(),cx=w/2,cy=h/2;
+  const maxR=Math.min(w,h)*0.46,rings=18,slice=Math.floor(bufferLength/rings);
+  const rgb=hexRgb(pal.primary),rgb2=hexRgb(pal.secondary);
+  ctx.fillStyle=pal.bg; ctx.fillRect(0,0,w,h);
+  for(let r=0;r<rings;r++){
+    const baseR=(r/rings)*maxR+10;
+    let avg=0; for(let i=r*slice;i<(r+1)*slice;i++) avg+=dataArray[i]||0;
+    avg=(avg/slice)/255;
+    const alpha=0.15+avg*0.85,lw=0.8+avg*2.5,deform=avg*40*(1+rms*2),pts=128;
+    const gr=ctx.createLinearGradient(cx-baseR,cy,cx+baseR,cy);
+    gr.addColorStop(0,`rgba(${rgb},${alpha})`); gr.addColorStop(0.5,`rgba(${rgb2},${alpha})`); gr.addColorStop(1,`rgba(${rgb},${alpha})`);
+    ctx.beginPath(); ctx.lineWidth=lw; ctx.strokeStyle=gr;
+    for(let i=0;i<=pts;i++){
+      const angle=(i/pts)*Math.PI*2;
+      const fd=(dataArray[Math.floor((i/pts)*bufferLength*0.5)]||128)/255;
+      const rad=baseR+Math.sin(angle*(r+2)*1.5)*deform*fd;
+      i===0?ctx.moveTo(cx+Math.cos(angle)*rad,cy+Math.sin(angle)*rad):ctx.lineTo(cx+Math.cos(angle)*rad,cy+Math.sin(angle)*rad);
+    }
+    ctx.closePath(); ctx.stroke();
+  }
+  if(rms>0.01){const r=40+rms*80;const orb=ctx.createRadialGradient(cx,cy,0,cx,cy,r);orb.addColorStop(0,`rgba(${rgb2},${rms*0.8})`);orb.addColorStop(1,'transparent');ctx.fillStyle=orb;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();}
+}
+
+// ── LIQUID ────────────────────────────────────────────────────────────────────
+function drawLiquid(rms){
+  const w=W(),h=H(),cx=w/2,cy=h/2;
+  const rgb=hexRgb(pal.primary),rgb2=hexRgb(pal.secondary);
+  const t=performance.now()/1000,lines=6,pts=400;
+  ctx.fillStyle=`rgba(${hexRgb(pal.bg)},0.18)`; ctx.fillRect(0,0,w,h);
+  for(let l=0;l<lines;l++){
+    const fs=Math.floor((l/lines)*bufferLength*0.5),fe=Math.floor(((l+1)/lines)*bufferLength*0.5);
+    let avg=0; for(let i=fs;i<fe;i++) avg+=dataArray[i]||0;
+    avg=(avg/(fe-fs))/255;
+    const a=cx*0.9*(0.5+avg*0.6),b=cy*0.9*(0.5+avg*0.6);
+    const delta=(l/lines)*Math.PI*2+t*(0.1+rms*0.5),alpha=0.15+avg*0.6;
+    ctx.beginPath(); ctx.lineWidth=1+avg*2;
+    ctx.strokeStyle=`rgba(${l<lines/2?rgb:rgb2},${alpha})`;
+    for(let i=0;i<=pts;i++){
+      const ang=(i/pts)*Math.PI*2;
+      const fd=(dataArray[Math.floor(i/pts*bufferLength*0.5)]||128)/255;
+      const x=cx+a*Math.sin((1+l%3)*ang+delta)*(0.8+fd*0.3);
+      const y=cy+b*Math.sin((1+Math.floor(l/2))*ang)*(0.8+fd*0.3);
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+}
+
+// ── SPECTRUM ──────────────────────────────────────────────────────────────────
+// Layout: bars grow from BOTTOM of canvas upward. 0 dBFS label near top.
+// Baseline = bottom of usable area (above freq labels + footer).
+function drawSpectrum(rms,peakVal){
+  const w=W(),h=H();
+  const nyq=sampleRate/2,minL=Math.log10(20),maxL=Math.log10(nyq);
+
+  sctx.fillStyle=pal.bg; sctx.fillRect(0,0,w,h);
+
+  const rgb=hexRgb(pal.primary),rgb2=hexRgb(pal.secondary);
+
+  // Baseline at bottom of visible area (leave ~88px for footer + freq labels)
+  const baseline = h - 88;
+  // Bar area height = from baseline up to near-top (leave ~70px for header/meters)
+  const barAreaH = baseline - 70;
+  specBaseline = baseline;
+
+  specAmpMap.fill(0);
+
+  const hasSignal=peakVal>0&&!micMuted;
+  specGain+=hasSignal?(1-specGain)*0.06:(0-specGain)*0.018;
+  specGain=Math.max(0,Math.min(1,specGain));
+
+  // Vertical dBFS reference lines
+  const dbRefs=[{frac:1.0,label:'0 dBFS'},{frac:0.75,label:'-6'},{frac:0.5,label:'-12'},{frac:0.25,label:'-18'}];
+  dbRefs.forEach(({frac,label})=>{
+    const y=baseline-frac*barAreaH;
+    sctx.strokeStyle='rgba(201,168,76,0.05)'; sctx.lineWidth=0.5;
+    sctx.beginPath(); sctx.moveTo(0,y); sctx.lineTo(w,y); sctx.stroke();
+    sctx.fillStyle='rgba(201,168,76,0.22)';
+    sctx.font="8px 'Rajdhani',sans-serif";
+    sctx.textAlign='left';
+    sctx.fillText(label,4,y-3);
+  });
+
+  // Vertical octave grid lines
+  sctx.strokeStyle='rgba(201,168,76,0.06)'; sctx.lineWidth=1;
+  [32,64,125,250,500,1000,2000,4000,8000,16000].forEach(f=>{
+    if(f>nyq) return;
+    const x=((Math.log10(f)-minL)/(maxL-minL))*w;
+    sctx.beginPath(); sctx.moveTo(x,0); sctx.lineTo(x,h); sctx.stroke();
+  });
+
+  // Baseline
+  sctx.strokeStyle=`rgba(${rgb},0.25)`; sctx.lineWidth=1;
+  sctx.beginPath(); sctx.moveTo(0,baseline); sctx.lineTo(w,baseline); sctx.stroke();
+
+  // No-signal / muted message
+  const msgAlpha=(1-specGain)*0.38;
+  if(msgAlpha>0.01){
+    const msg=micMuted?'MIC INACTIVE':'NO SIGNAL — INCREASE VOLUME';
+    sctx.fillStyle=`rgba(${rgb},${msgAlpha.toFixed(3)})`;
+    sctx.font="400 11px 'Rajdhani',sans-serif"; sctx.textAlign='center';
+    sctx.fillText(msg,w/2,baseline-barAreaH*0.5);
+  }
+  if(specGain<0.002) return;
+
+  // Pre-pass: flood-fill specAmpMap
+  const numBins=Math.min(bufferLength,1024);
+  for(let i=1;i<numBins;i++){
+    const freq=(i/analyser.fftSize)*sampleRate;
+    if(freq<20||freq>nyq) continue;
+    const xStart=Math.floor(((Math.log10(freq)-minL)/(maxL-minL))*w);
+    const xEnd=Math.ceil(((Math.log10(Math.max(20,((i+1)/analyser.fftSize)*sampleRate))-minL)/(maxL-minL))*w);
+    const amp=dataArray[i]/255;
+    for(let px=xStart;px<=xEnd&&px<specAmpMap.length;px++){
+      if(px>=0&&amp>specAmpMap[px]) specAmpMap[px]=amp;
+    }
+  }
+
+  // Draw pass — bars grow upward from baseline
+  for(let i=1;i<numBins;i++){
+    const freq=(i/analyser.fftSize)*sampleRate;
+    if(freq<20||freq>nyq) continue;
+    const xN=(Math.log10(freq)-minL)/(maxL-minL);
+    const xNxt=(Math.log10(Math.max(20.1,((i+1)/analyser.fftSize)*sampleRate))-minL)/(maxL-minL);
+    const x=xN*w, barW=Math.max(1.2,(xNxt-xN)*w-0.6);
+    const amp=dataArray[i]/255, barH=amp*barAreaH*specGain;
+
+    if(amp>SPEC_PEAK[i]){SPEC_PEAK[i]=amp;SPEC_DECAY[i]=0;}
+    else{SPEC_DECAY[i]+=0.00022;SPEC_PEAK[i]=Math.max(0,SPEC_PEAK[i]-SPEC_DECAY[i]);}
+
+    if(barH>0.5){
+      const gr=sctx.createLinearGradient(0,baseline,0,baseline-barH);
+      gr.addColorStop(0,`rgba(${rgb},${(0.45*specGain).toFixed(3)})`);
+      gr.addColorStop(0.65,`rgba(${rgb},${(0.88*specGain).toFixed(3)})`);
+      gr.addColorStop(1,`rgba(${rgb2},${specGain.toFixed(3)})`);
+      sctx.fillStyle=gr; sctx.fillRect(x,baseline-barH,barW,barH);
+    }
+    // Reflection (below baseline)
+    const mH=barH*0.22;
+    if(mH>0.5){
+      const mGr=sctx.createLinearGradient(0,baseline,0,baseline+mH);
+      mGr.addColorStop(0,`rgba(${rgb},${(0.18*specGain).toFixed(3)})`);
+      mGr.addColorStop(1,`rgba(${rgb},0)`);
+      sctx.fillStyle=mGr; sctx.fillRect(x,baseline,barW,mH);
+    }
+    // Peak hold dot
+    const pkY=baseline-SPEC_PEAK[i]*barAreaH;
+    sctx.fillStyle=`rgba(${rgb2},${(0.6*specGain).toFixed(3)})`;
+    sctx.fillRect(x,pkY,barW,1.5);
+  }
+
+  if(rms>0.06&&specGain>0.05){
+    const g=sctx.createRadialGradient(w/2,baseline,0,w/2,baseline,w*0.5);
+    g.addColorStop(0,`rgba(${rgb2},${(rms*0.08*specGain).toFixed(3)})`);
+    g.addColorStop(1,'transparent');
+    sctx.fillStyle=g; sctx.fillRect(0,0,w,h);
+  }
+}
+
+// ── HOLOGRAM ──────────────────────────────────────────────────────────────────
+const PHI=(1+Math.sqrt(5))/2;
+const ICOSA_V=(()=>{const v=[[0,1,PHI],[0,-1,PHI],[0,1,-PHI],[0,-1,-PHI],[1,PHI,0],[-1,PHI,0],[1,-PHI,0],[-1,-PHI,0],[PHI,0,1],[-PHI,0,1],[PHI,0,-1],[-PHI,0,-1]];const len=Math.sqrt(1+PHI*PHI);return v.map(([x,y,z])=>[x/len,y/len,z/len]);})();
+const ICOSA_E=[[0,1],[0,4],[0,5],[0,8],[0,9],[1,6],[1,7],[1,8],[1,9],[2,3],[2,4],[2,5],[2,10],[2,11],[3,6],[3,7],[3,10],[3,11],[4,5],[4,8],[4,10],[5,9],[5,11],[6,7],[6,8],[6,10],[7,9],[7,11],[8,10],[9,11]];
+const holo={rotX:0,rotY:0,rotZ:0,rotVX:.003,rotVY:.005,rotVZ:.002,hue:180,hueVel:.4,fp:0,pulseR:0,pulseA:0,prevRMS:0};
+
+function rotPt(x,y,z,rx,ry,rz){
+  let y1=y*Math.cos(rx)-z*Math.sin(rx),z1=y*Math.sin(rx)+z*Math.cos(rx);
+  let x2=x*Math.cos(ry)+z1*Math.sin(ry),z2=-x*Math.sin(ry)+z1*Math.cos(ry);
+  let x3=x2*Math.cos(rz)-y1*Math.sin(rz),y3=x2*Math.sin(rz)+y1*Math.cos(rz);
+  return[x3,y3,z2];
+}
+function proj(vx,vy,vz,cx,cy,scale){const fov=2.8,d=fov/(fov+vz);return[cx+vx*scale*d,cy+vy*scale*d,d];}
+function getFB(s,e){if(!analyser)return 0;const sb=Math.floor(s*analyser.fftSize/sampleRate),eb=Math.ceil(e*analyser.fftSize/sampleRate);let sum=0,c=0;for(let i=sb;i<=Math.min(eb,bufferLength-1);i++){sum+=dataArray[i];c++;}return c>0?(sum/c)/255:0;}
+
+function drawHologram(rms,peak){
+  const w=W(),h=H(),cx=w/2,cy=h/2,t=performance.now()/1000;
+  const bass=getFB(20,250),mid=getFB(250,2000),hi=getFB(2000,8000);
+  const transient=Math.max(0,rms-holo.prevRMS-0.04);
+  holo.prevRMS=rms*0.85+holo.prevRMS*0.15;
+  if(transient>0.02){holo.pulseR=0;holo.pulseA=Math.min(0.7,transient*4);}
+  holo.hue=(holo.hue+holo.hueVel*(1+hi*3+transient*8))%360;
+  const sat=Math.round(40+rms*180),lit=Math.round(38+mid*28);
+  const hue2=(holo.hue+40+bass*60)%360,hue3=(holo.hue+190+hi*40)%360;
+  holo.rotX+=holo.rotVX*(1+bass*4); holo.rotY+=holo.rotVY*(1+mid*3); holo.rotZ+=holo.rotVZ*(1+hi*2);
+  holo.rotVX+=transient*0.04*(Math.random()-.5); holo.rotVY+=transient*0.06*(Math.random()-.5);
+  holo.rotVX+=(0.003-holo.rotVX)*0.04; holo.rotVY+=(0.005-holo.rotVY)*0.04; holo.rotVZ+=(0.002-holo.rotVZ)*0.03;
+  hctx.fillStyle=`rgba(2,2,8,${0.10+bass*0.08})`; hctx.fillRect(0,0,w,h);
+  holo.fp+=0.012+mid*0.04;
+  const fR=Math.min(w,h)*0.42,fStep=9,f1=0.022+bass*0.018,f2=0.031+hi*0.022;
+  for(let px=cx-fR;px<cx+fR;px+=fStep){
+    for(let py=cy-fR;py<cy+fR;py+=fStep){
+      const dx=px-cx,dy=py-cy;
+      if(dx*dx+dy*dy>fR*fR) continue;
+      const v1=Math.sin(px*f1+holo.fp)*Math.cos(py*f1-holo.fp*0.7);
+      const v2=Math.sin(px*f2-holo.fp*1.3)*Math.cos(py*f2+holo.fp*0.9);
+      const val=(v1+v2)*0.5;
+      if(Math.abs(val)<0.18+rms*0.25){
+        const intensity=1-Math.abs(val)/(0.18+rms*0.25);
+        const fadeR=1-(dx*dx+dy*dy)/(fR*fR);
+        hctx.fillStyle=`hsla(${hue2},${sat}%,${lit+10}%,${(intensity*fadeR*(0.12+mid*0.18)).toFixed(3)})`;
+        hctx.fillRect(px,py,fStep-1,fStep-1);
+      }
+    }
+  }
+  const SPOKES=64,innerR=Math.min(w,h)*0.14,outerR=Math.min(w,h)*0.43,bps=Math.floor(bufferLength*0.5/SPOKES);
+  for(let s=0;s<SPOKES;s++){
+    const angle=(s/SPOKES)*Math.PI*2-Math.PI/2;
+    let energy=0; for(let b=0;b<bps;b++) energy+=dataArray[s*bps+b]||0;
+    energy/=(bps*255);
+    const spokeLen=innerR+energy*(outerR-innerR),alpha=0.08+energy*0.55;
+    hctx.strokeStyle=`hsla(${(holo.hue+s*(360/SPOKES)*0.3)%360},${sat}%,${lit+15}%,${alpha.toFixed(3)})`;
+    hctx.lineWidth=0.5+energy*2.5;
+    hctx.beginPath();
+    hctx.moveTo(cx+Math.cos(angle)*innerR,cy+Math.sin(angle)*innerR);
+    hctx.lineTo(cx+Math.cos(angle)*spokeLen,cy+Math.sin(angle)*spokeLen);
+    hctx.stroke();
+  }
+  const shellR=Math.min(w,h)*(0.18+bass*0.06+rms*0.08);
+  const projected=ICOSA_V.map(([x,y,z])=>{const[rx,ry,rz]=rotPt(x,y,z,holo.rotX,holo.rotY,holo.rotZ);return proj(rx,ry,rz,cx,cy,shellR);});
+  ICOSA_E.forEach(([a,b])=>{
+    const[ax,ay,da]=projected[a],[bx,by,db]=projected[b],depth=(da+db)*0.5;
+    hctx.strokeStyle=`hsla(${holo.hue},${sat}%,${lit+20}%,${(0.15+depth*0.7).toFixed(3)})`;
+    hctx.lineWidth=0.5+depth*1.8+rms*1.5;
+    hctx.beginPath(); hctx.moveTo(ax,ay); hctx.lineTo(bx,by); hctx.stroke();
+  });
+  projected.forEach(([px,py,d])=>{
+    const r=(0.5+d*2.5+hi*3)*(1+rms);
+    hctx.beginPath(); hctx.arc(px,py,r,0,Math.PI*2);
+    hctx.fillStyle=`hsla(${hue3},${Math.min(sat+30,100)}%,${lit+25}%,${(0.3+d*0.6).toFixed(3)})`; hctx.fill();
+  });
+  if(holo.pulseA>0.005){
+    holo.pulseR+=6+rms*12; holo.pulseA*=0.88;
+    hctx.beginPath(); hctx.arc(cx,cy,holo.pulseR,0,Math.PI*2);
+    hctx.strokeStyle=`hsla(${hue3},100%,75%,${holo.pulseA.toFixed(3)})`; hctx.lineWidth=1.5+holo.pulseA*4; hctx.stroke();
+  }
+  if(rms>0.01){const bR=Math.min(w,h)*(0.05+rms*0.12);const bl=hctx.createRadialGradient(cx,cy,0,cx,cy,bR);bl.addColorStop(0,`hsla(${hue3},100%,85%,${(rms*0.7).toFixed(3)})`);bl.addColorStop(1,'transparent');hctx.fillStyle=bl;hctx.beginPath();hctx.arc(cx,cy,bR,0,Math.PI*2);hctx.fill();}
+}
+
+// ── EMF FIELD SCANNER ─────────────────────────────────────────────────────────
+const EMF={
+  active:false,compassRaw:null,compassBase:null,compassDelta:0,compassSmooth:0,
+  accelX:0,accelY:0,accelZ:0,accelMag:0,accelSmooth:0,
+  fieldEst:0,fieldPeak:0,
+  fieldHistory:new Float32Array(512),histIdx:0,
+  synthAC:null,osc1:null,osc2:null,lfo:null,gainNode:null,filterNode:null,lfoGain:null,synthReady:false,
+  recording:false,recordDuration:4,
+  particles:[],glowR:0,hue:160,
+  NOTES:['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],
+};
+
+emfStartBtn.addEventListener('click',()=>{ if(EMF.active)emfStop(); else emfRequestSensors(); });
+
+function emfRequestSensors(){
+  emfStatusEl.textContent='Requesting sensor access…';
+  const needsPerm=typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function';
+  if(needsPerm){
+    DeviceOrientationEvent.requestPermission()
+    .then(s=>{if(s!=='granted')throw new Error('denied');return DeviceMotionEvent.requestPermission();})
+    .then(s=>{if(s!=='granted')throw new Error('denied');emfStart();})
+    .catch(()=>{emfStatusEl.textContent='Permission denied. Enable in Settings → Safari → Motion & Orientation.';});
+  } else emfStart();
+}
+function emfStart(){
+  EMF.active=true; EMF.compassBase=null;
+  window.addEventListener('deviceorientation',onOrientation,true);
+  window.addEventListener('devicemotion',onMotion,true);
+  emfStartSynth(); emfInitParticles();
+  emfStartBtn.textContent='Deactivate'; emfStartBtn.classList.add('active');
+  emfExportBtn.disabled=false;
+  emfStatusEl.textContent='Scanning — hold steady to calibrate';
+  setTimeout(()=>{if(EMF.active)emfStatusEl.textContent='';},3000);
+}
+function emfStop(){
+  EMF.active=false;
+  window.removeEventListener('deviceorientation',onOrientation,true);
+  window.removeEventListener('devicemotion',onMotion,true);
+  emfStopSynth();
+  emfStartBtn.textContent='Activate Sensors'; emfStartBtn.classList.remove('active');
+  emfStatusEl.textContent='Sensors off';
+}
+function onOrientation(e){
+  const alpha=e.alpha; if(alpha===null) return;
+  EMF.compassRaw=alpha;
+  if(EMF.compassBase===null){EMF.compassBase=alpha;return;}
+  let d=alpha-EMF.compassBase;
+  if(d>180)d-=360; if(d<-180)d+=360;
+  EMF.compassSmooth+=(Math.abs(d)-EMF.compassSmooth)*0.15;
+  EMF.compassDelta=EMF.compassSmooth;
+  emfCompassEl.textContent=d.toFixed(1);
+  emfCompassEl.classList.toggle('hot',Math.abs(d)>3);
+}
+function onMotion(e){
+  const a=e.acceleration||e.accelerationIncludingGravity; if(!a) return;
+  EMF.accelX=a.x||0; EMF.accelY=a.y||0; EMF.accelZ=a.z||0;
+  const mag=Math.sqrt(EMF.accelX**2+EMF.accelY**2+EMF.accelZ**2);
+  EMF.accelSmooth+=(mag-EMF.accelSmooth)*0.18; EMF.accelMag=EMF.accelSmooth;
+  emfAccelEl.textContent=mag.toFixed(2);
+  emfAccelEl.classList.toggle('hot',mag>2.0);
+}
+function emfComputeField(micRMS){
+  const cn=Math.min(EMF.compassSmooth/15,1),an=Math.min(EMF.accelSmooth/5,1),mn=Math.min(micRMS*8,1);
+  const raw=cn*0.50+an*0.30+mn*0.20;
+  EMF.fieldEst+=(raw-EMF.fieldEst)*0.10;
+  if(EMF.fieldEst>EMF.fieldPeak)EMF.fieldPeak=EMF.fieldEst; else EMF.fieldPeak*=0.998;
+  emfFieldEl.textContent=(EMF.fieldEst*60).toFixed(1);
+  emfFieldEl.classList.toggle('hot',EMF.fieldEst>0.6);
+  EMF.fieldHistory[EMF.histIdx]=EMF.fieldEst;
+  EMF.histIdx=(EMF.histIdx+1)%EMF.fieldHistory.length;
+  return EMF.fieldEst;
+}
+function emfStartSynth(){
+  if(EMF.synthReady) return;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  EMF.synthAC=new AC();
+  EMF.gainNode=EMF.synthAC.createGain(); EMF.gainNode.gain.value=0;
+  EMF.filterNode=EMF.synthAC.createBiquadFilter(); EMF.filterNode.type='bandpass'; EMF.filterNode.frequency.value=440; EMF.filterNode.Q.value=3.5;
+  EMF.lfoGain=EMF.synthAC.createGain(); EMF.lfoGain.gain.value=0.15;
+  EMF.osc1=EMF.synthAC.createOscillator(); EMF.osc1.type='sawtooth'; EMF.osc1.frequency.value=65.4;
+  EMF.osc2=EMF.synthAC.createOscillator(); EMF.osc2.type='sawtooth'; EMF.osc2.frequency.value=65.7;
+  EMF.lfo=EMF.synthAC.createOscillator(); EMF.lfo.type='sine'; EMF.lfo.frequency.value=0.5;
+  EMF.osc1.connect(EMF.filterNode); EMF.osc2.connect(EMF.filterNode);
+  EMF.filterNode.connect(EMF.gainNode); EMF.gainNode.connect(EMF.synthAC.destination);
+  EMF.lfo.connect(EMF.lfoGain); EMF.lfoGain.connect(EMF.gainNode.gain);
+  EMF.osc1.start(); EMF.osc2.start(); EMF.lfo.start();
+  EMF.synthReady=true;
+}
+function emfStopSynth(){
+  if(!EMF.synthReady) return;
+  try{EMF.gainNode.gain.setTargetAtTime(0,EMF.synthAC.currentTime,0.2);
+    setTimeout(()=>{try{EMF.osc1.stop();EMF.osc2.stop();EMF.lfo.stop();}catch(e){}EMF.synthAC.close();},400);}catch(e){}
+  EMF.synthReady=false;
+}
+function emfUpdateSynth(field){
+  if(!EMF.synthReady) return;
+  const ac=EMF.synthAC,t=ac.currentTime;
+  const midi=36+field*48,freq=440*Math.pow(2,(midi-69)/12),det=4+EMF.accelSmooth*8;
+  EMF.osc1.frequency.setTargetAtTime(freq,t,0.08);
+  EMF.osc2.frequency.setTargetAtTime(freq+det,t,0.08);
+  EMF.filterNode.frequency.setTargetAtTime(200+field*field*3800,t,0.12);
+  EMF.filterNode.Q.setTargetAtTime(2+field*6,t,0.12);
+  EMF.gainNode.gain.setTargetAtTime(field<0.02?0:Math.min(field*1.2,0.55),t,0.15);
+  EMF.lfo.frequency.setTargetAtTime(0.3+EMF.accelSmooth*2,t,0.1);
+  const noteIdx=Math.round(midi)%12,octave=Math.floor(Math.round(midi)/12)-1;
+  emfNoteEl.textContent=field>0.02?EMF.NOTES[noteIdx]+octave:'—';
+}
+
+emfExportBtn.addEventListener('click',()=>{
+  if(!EMF.synthReady){emfStatusEl.textContent='Activate sensors first';return;}
+  if(EMF.recording) return;
+  const SR=EMF.synthAC.sampleRate,TOTAL=Math.ceil(SR*EMF.recordDuration),pcm=new Float32Array(TOTAL);
+  let captured=0;
+  const bufSize=4096,capturer=EMF.synthAC.createScriptProcessor(bufSize,1,1);
+  const silentGain=EMF.synthAC.createGain(); silentGain.gain.value=0;
+  EMF.gainNode.connect(capturer); capturer.connect(silentGain); silentGain.connect(EMF.synthAC.destination);
+  EMF.recording=true; emfExportBtn.classList.add('recording');
+  emfExportBtn.textContent='Recording…'; emfStatusEl.textContent=`Recording ${EMF.recordDuration}s…`;
+  capturer.onaudioprocess=e=>{
+    if(!EMF.recording) return;
+    const input=e.inputBuffer.getChannelData(0),take=Math.min(input.length,TOTAL-captured);
+    for(let s=0;s<take;s++){
+      let mic=0;
+      if(analyser&&dataArray){const bin=Math.floor((s/take)*bufferLength*0.5);mic=((dataArray[bin]||128)-128)/128*0.30;}
+      pcm[captured+s]=input[s]*0.70+mic;
+    }
+    captured+=take;
+    if(captured>=TOTAL){
+      try{capturer.onaudioprocess=null;EMF.gainNode.disconnect(capturer);capturer.disconnect(silentGain);silentGain.disconnect();}catch(_){}
+      EMF.recording=false; emfExportBtn.classList.remove('recording');
+      emfExportBtn.textContent='Export Wavetable'; emfStatusEl.textContent='Encoding WAV…';
+      setTimeout(()=>emfEncodeWAV(pcm,SR),50);
+    }
+  };
+});
+
+function emfEncodeWAV(pcm,sr){
+  let peak=0; for(let i=0;i<pcm.length;i++) if(Math.abs(pcm[i])>peak)peak=Math.abs(pcm[i]);
+  if(peak>0.001) for(let i=0;i<pcm.length;i++) pcm[i]/=peak;
+  const n=pcm.length,buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+  const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+  ws(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,pcm[i]));v.setInt16(44+i*2,s<0?s*32768:s*32767,true);}
+  const blob=new Blob([buf],{type:'audio/wav'}),url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=`GCRx_EMF_${Date.now()}.wav`;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  emfStatusEl.textContent='✓ Wavetable saved';
+  setTimeout(()=>{if(EMF.active)emfStatusEl.textContent='';},2500);
+}
+
+function emfInitParticles(){
+  EMF.particles=[];
+  for(let i=0;i<55;i++) emfSpawn(true);
+}
+function emfSpawn(randomAge){
+  const w=W(),h=H(),angle=Math.random()*Math.PI*2,r=Math.random()*Math.min(w,h)*0.42;
+  EMF.particles.push({x:w/2+Math.cos(angle)*r,y:h/2+Math.sin(angle)*r,
+    vx:(Math.random()-.5)*0.4,vy:(Math.random()-.5)*0.4,
+    life:randomAge?Math.random():0,maxLife:.6+Math.random()*1.4,
+    size:.8+Math.random()*2.2,lane:Math.floor(Math.random()*3)});
+}
+
+function drawEMF(micRMS){
+  if(!EMF.active){
+    const w=W(),h=H();
+    ectx.fillStyle='#020308'; ectx.fillRect(0,0,w,h);
+    ectx.fillStyle='rgba(201,168,76,.18)';
+    ectx.font="500 11px 'Rajdhani',sans-serif";
+    ectx.textAlign='center'; ectx.fillText('TAP  ·  ACTIVATE SENSORS',w/2,h/2);
+    return;
+  }
+  const w=W(),h=H(),cx=w/2,cy=h/2;
+  const field=emfComputeField(micRMS); emfUpdateSynth(field);
+  EMF.hue=(EMF.hue+0.2)%360;
+  const baseHue=(EMF.hue+field*60)%360,sat=Math.round(50+field*50),lit=Math.round(32+field*28);
+  ectx.fillStyle='rgba(2,3,8,0.18)'; ectx.fillRect(0,0,w,h);
+  // Field rings
+  for(let r=0;r<7;r++){
+    const frac=(r+1)/7,ringR=frac*Math.min(w,h)*(0.38+field*0.08);
+    const pulse=Math.sin(performance.now()/1000*(1+field*2)-r*0.7)*0.5+0.5;
+    const alpha=(0.04+pulse*0.12+field*0.14)*(1-frac*0.5);
+    ectx.beginPath(); ectx.arc(cx,cy,ringR,0,Math.PI*2);
+    ectx.strokeStyle=`hsla(${(baseHue+r*12)%360},${sat}%,${lit+20}%,${alpha.toFixed(3)})`;
+    ectx.lineWidth=0.8+field*2+(r===0?1:0); ectx.stroke();
+  }
+  // Particles
+  for(let i=EMF.particles.length-1;i>=0;i--){
+    const p=EMF.particles[i]; p.life+=0.008+field*0.012;
+    const dx=cx-p.x,dy=cy-p.y,d=Math.sqrt(dx*dx+dy*dy)||1;
+    p.vx+=(dx/d)*(field-0.3)*0.015+EMF.accelX*0.004;
+    p.vy+=(dy/d)*(field-0.3)*0.015+EMF.accelY*0.004;
+    p.vx*=0.96; p.vy*=0.96; p.x+=p.vx; p.y+=p.vy;
+    const t=p.life/p.maxLife,alpha=t<0.2?t/0.2:t>0.8?(1-t)/0.2:1;
+    ectx.beginPath(); ectx.arc(p.x,p.y,p.size*(0.5+field*1.5),0,Math.PI*2);
+    ectx.fillStyle=`hsla(${(baseHue+p.lane*25)%360},${sat+10}%,${lit+25}%,${(alpha*0.7).toFixed(3)})`; ectx.fill();
+    if(p.life>=p.maxLife){EMF.particles.splice(i,1);emfSpawn(false);}
+  }
+  // Bloom
+  EMF.glowR+=(Math.min(w,h)*(0.04+field*0.16)-EMF.glowR)*0.1;
+  if(EMF.glowR>1){
+    const bloom=ectx.createRadialGradient(cx,cy,0,cx,cy,EMF.glowR);
+    bloom.addColorStop(0,`hsla(${baseHue},100%,85%,${(field*0.55).toFixed(3)})`);
+    bloom.addColorStop(0.4,`hsla(${baseHue},${sat}%,${lit}%,${(field*0.18).toFixed(3)})`);
+    bloom.addColorStop(1,'transparent');
+    ectx.fillStyle=bloom; ectx.beginPath(); ectx.arc(cx,cy,EMF.glowR,0,Math.PI*2); ectx.fill();
+  }
+  // Waveform — drawn last, always on top
+  const waveY=h*0.68,waveH=h*0.10,histLen=EMF.fieldHistory.length;
+  ectx.beginPath();
+  for(let i=0;i<histLen;i++){
+    const idx=(EMF.histIdx+i)%histLen,x=(i/(histLen-1))*w,y=waveY-EMF.fieldHistory[idx]*waveH;
+    i===0?ectx.moveTo(x,y):ectx.lineTo(x,y);
+  }
+  ectx.lineTo(w,waveY); ectx.lineTo(0,waveY); ectx.closePath();
+  ectx.fillStyle=`hsla(${baseHue},${sat}%,${lit}%,0.10)`; ectx.fill();
+  ectx.beginPath();
+  for(let i=0;i<histLen;i++){
+    const idx=(EMF.histIdx+i)%histLen,x=(i/(histLen-1))*w,y=waveY-EMF.fieldHistory[idx]*waveH;
+    i===0?ectx.moveTo(x,y):ectx.lineTo(x,y);
+  }
+  ectx.strokeStyle=`hsla(${baseHue},${sat}%,${lit+35}%,0.70)`; ectx.lineWidth=1.5; ectx.stroke();
+  // Baseline
+  ectx.strokeStyle=`hsla(${baseHue},${sat}%,${lit}%,0.18)`; ectx.lineWidth=0.5;
+  ectx.beginPath(); ectx.moveTo(0,waveY); ectx.lineTo(w,waveY); ectx.stroke();
+  // Peak needle with labels
+  const nW=w*0.55,nX=(w-nW)/2,nY=h*0.10;
+  ectx.fillStyle='rgba(201,168,76,0.07)';
+  ectx.beginPath(); ectx.roundRect(nX,nY-4,nW,8,4); ectx.fill();
+  const barGrad=ectx.createLinearGradient(nX,0,nX+nW,0);
+  barGrad.addColorStop(0,'hsla(140,80%,45%,0.70)'); barGrad.addColorStop(0.5,'hsla(45,90%,55%,0.70)'); barGrad.addColorStop(1,'hsla(0,90%,55%,0.70)');
+  ectx.save(); ectx.beginPath(); ectx.rect(nX,nY-4,nW*Math.min(field,1),8); ectx.clip();
+  ectx.fillStyle=barGrad; ectx.beginPath(); ectx.roundRect(nX,nY-4,nW,8,4); ectx.fill(); ectx.restore();
+  const pkX=nX+nW*Math.min(EMF.fieldPeak,1);
+  ectx.fillStyle='rgba(255,255,255,0.80)'; ectx.fillRect(pkX-1.5,nY-7,3,14);
+  ectx.font="500 8px 'Rajdhani',sans-serif"; ectx.textAlign='left';
+  ectx.fillStyle='rgba(201,168,76,0.32)'; ectx.fillText('0',nX,nY+17);
+  ectx.textAlign='right'; ectx.fillText('60 µT',nX+nW,nY+17);
+  ectx.textAlign='center';
+  ectx.fillStyle=`hsla(${baseHue},${sat}%,${lit+30}%,0.85)`;
+  ectx.font="600 10px 'Rajdhani',sans-serif";
+  ectx.fillText(`${(field*60).toFixed(1)} µT`,nX+nW*Math.min(field,0.95),nY-11);
+  ectx.fillStyle='rgba(255,255,255,0.55)'; ectx.font="500 8px 'Rajdhani',sans-serif";
+  ectx.fillText(`pk ${(EMF.fieldPeak*60).toFixed(1)}`,pkX,nY-11);
+}
+
+// ── 3D MESH SPECTROGRAM ───────────────────────────────────────────────────────
+const MESH={COLS:64,ROWS:40,grid:null,rowIdx:0,hue:200,isoAngle:30*Math.PI/180};
+let meshBinMap=null;
+
+function buildMeshBinMap(){
+  if(!sampleRate||!analyser) return;
+  const cols=MESH.COLS,nyq=sampleRate/2,minL=Math.log10(20),maxL=Math.log10(nyq);
+  meshBinMap=new Int32Array(cols);
+  for(let c=0;c<cols;c++){
+    const freq=Math.pow(10,minL+(c/(cols-1))*(maxL-minL));
+    meshBinMap[c]=Math.max(1,Math.min(Math.round(freq*analyser.fftSize/sampleRate),bufferLength-1));
+  }
+  MESH.grid=new Float32Array(MESH.ROWS*MESH.COLS);
+}
+
+function drawMesh(rms){
+  const w=W(),h=H();
+  if(!meshBinMap&&analyser) buildMeshBinMap();
+  if(!meshBinMap){mctx.fillStyle='#020308';mctx.fillRect(0,0,w,h);return;}
+  // Write new row
+  const rb=MESH.rowIdx*MESH.COLS;
+  for(let c=0;c<MESH.COLS;c++) MESH.grid[rb+c]=dataArray[meshBinMap[c]]/255;
+  MESH.rowIdx=(MESH.rowIdx+1)%MESH.ROWS;
+  MESH.hue=(MESH.hue+0.15+rms*0.5)%360;
+
+  mctx.fillStyle=pal.bg; mctx.fillRect(0,0,w,h);
+  const rgb=hexRgb(pal.primary),rgb2=hexRgb(pal.secondary);
+  const originX=w*0.50,originY=h*0.80;
+  const cellW=(w*0.80)/MESH.COLS,cellD=(h*0.40)/MESH.ROWS,ampH=h*0.30;
+  const angle=MESH.isoAngle;
+
+  function projM(c,r,a){
+    const gx=(c-MESH.COLS/2)*cellW,gz=r*cellD;
+    return[originX+gx*Math.cos(angle)-gz*Math.cos(angle)*0.6,
+           originY-gz*Math.sin(angle)*1.2-a*ampH];
+  }
+
+  for(let ri=0;ri<MESH.ROWS;ri++){
+    const r=(MESH.rowIdx+ri)%MESH.ROWS,base=r*MESH.COLS;
+    const age=ri/(MESH.ROWS-1),fade=0.15+age*0.85;
+    for(let c=0;c<MESH.COLS-1;c++){
+      const amp0=MESH.grid[base+c],amp1=MESH.grid[base+c+1];
+      if(amp0<0.005&&amp1<0.005) continue;
+      const[x0,y0]=projM(c,ri,amp0),[x1,y1]=projM(c+1,ri,amp1);
+      const freqHue=(MESH.hue+(c/MESH.COLS)*180)%360;
+      const bright=Math.max(amp0,amp1),alpha=fade*(0.25+bright*0.75);
+      if(ri===MESH.ROWS-1){
+        const[xb0,yb0]=projM(c,ri,0),[xb1,yb1]=projM(c+1,ri,0);
+        mctx.beginPath(); mctx.moveTo(x0,y0); mctx.lineTo(x1,y1); mctx.lineTo(xb1,yb1); mctx.lineTo(xb0,yb0); mctx.closePath();
+        const fg=mctx.createLinearGradient(x0,y0,xb0,yb0);
+        fg.addColorStop(0,`hsla(${freqHue},80%,65%,${(alpha*0.5).toFixed(3)})`);
+        fg.addColorStop(1,`hsla(${freqHue},60%,30%,${(alpha*0.15).toFixed(3)})`);
+        mctx.fillStyle=fg; mctx.fill();
+      }
+      mctx.beginPath(); mctx.moveTo(x0,y0); mctx.lineTo(x1,y1);
+      mctx.strokeStyle=`hsla(${freqHue},85%,${50+bright*30}%,${alpha.toFixed(3)})`;
+      mctx.lineWidth=0.6+bright*1.8*age; mctx.stroke();
+      if(c%4===0){
+        const[xp0,yp0]=projM(c,ri,0),[xp1,yp1]=projM(c,ri,amp0);
+        mctx.beginPath(); mctx.moveTo(xp0,yp0); mctx.lineTo(xp1,yp1);
+        mctx.strokeStyle=`hsla(${freqHue},60%,55%,${(alpha*0.35).toFixed(3)})`;
+        mctx.lineWidth=0.4; mctx.stroke();
+      }
+    }
+  }
+  // EMF ribbon overlay
+  if(EMF.active&&EMF.histIdx>0){
+    const emfHue=(MESH.hue+180)%360,midRow=Math.floor(MESH.ROWS/2);
+    mctx.beginPath(); let first=true;
+    for(let c=0;c<MESH.COLS;c++){
+      const hi2=Math.floor((c/MESH.COLS)*EMF.fieldHistory.length);
+      const fv=EMF.fieldHistory[(EMF.histIdx+hi2)%EMF.fieldHistory.length];
+      const[sx,sy]=projM(c,midRow,fv*0.6);
+      first?mctx.moveTo(sx,sy):mctx.lineTo(sx,sy); first=false;
+    }
+    mctx.strokeStyle=`hsla(${emfHue},90%,65%,0.55)`; mctx.lineWidth=2; mctx.stroke();
+    const[lx,ly]=projM(MESH.COLS-1,midRow,0.05);
+    mctx.fillStyle=`hsla(${emfHue},80%,65%,0.55)`;
+    mctx.font="500 9px 'Rajdhani',sans-serif"; mctx.textAlign='left'; mctx.fillText('EMF',lx+6,ly);
+  }
+  // Freq axis labels
+  mctx.fillStyle=`rgba(${rgb},0.25)`; mctx.font="400 9px 'Rajdhani',sans-serif";
+  [50,200,1000,5000,15000].forEach(f=>{
+    const nyq=sampleRate/2,minL=Math.log10(20),maxL=Math.log10(nyq);
+    const c=Math.round(((Math.log10(f)-minL)/(maxL-minL))*(MESH.COLS-1));
+    if(c<0||c>=MESH.COLS) return;
+    const[sx,sy]=projM(c,0,0);
+    mctx.textAlign='center'; mctx.fillText(f>=1000?(f/1000)+'k':f,sx,sy+14);
+  });
+}
+
+// ── STEREO FIELD ANALYSIS ─────────────────────────────────────────────────────
+// Lissajous (goniometer) + correlation meter + L/R level bars.
+// Requires stereo input. If mono, we simulate stereo by using two FFT views:
+// L = even bins, R = odd bins (creates artificial spread from harmonic content).
+const stereo={
+  corrSmooth:0,  // correlation coefficient -1..1
+  lSmooth:0, rSmooth:0,  // L/R levels
+  hue:220,
+  trail: null,  // ImageData for persistence effect
+};
+
+function getStereoLR(){
+  // From mono FFT: derive pseudo-L and pseudo-R signals.
+  // L uses frequency bins whose index maps to 0°-180° of a circle,
+  // R uses 180°-360°. This creates a perceptually meaningful stereo picture.
+  let lSum=0,rSum=0,lrSum=0,l2=0,r2=0;
+  const lim=Math.floor(bufferLength*0.5);
+  for(let i=1;i<lim;i++){
+    const v=(dataArray[i]-128)/128;
+    const angle=(i/lim)*Math.PI*2;
+    const lv=v*Math.cos(angle),rv=v*Math.sin(angle);
+    lSum+=lv*lv; rSum+=rv*rv; lrSum+=lv*rv;
+    l2+=lv*lv; r2+=rv*rv;
+  }
+  const lRMS=Math.sqrt(lSum/lim),rRMS=Math.sqrt(rSum/lim);
+  const corr=l2>0&&r2>0?lrSum/Math.sqrt(l2*r2):0;
+  return{lRMS,rRMS,corr};
+}
+
+function drawStereo(rms){
+  const w=W(),h=H(),cx=w/2,cy=h*0.42;
+  const scopeR=Math.min(w,h)*0.32;
+
+  stctx.fillStyle=pal.bg; stctx.fillRect(0,0,w,h);
+  stereo.hue=(stereo.hue+0.1)%360;
+  const rgb=hexRgb(pal.primary),rgb2=hexRgb(pal.secondary);
+
+  if(!analyser||!dataArray||micMuted){
+    stctx.fillStyle=`rgba(${rgb},0.22)`;
+    stctx.font="400 11px 'Rajdhani',sans-serif"; stctx.textAlign='center';
+    stctx.fillText(micMuted?'MIC INACTIVE':'AWAITING SIGNAL',w/2,h/2);
+    return;
+  }
+
+  const{lRMS,rRMS,corr}=getStereoLR();
+  stereo.lSmooth+=(lRMS-stereo.lSmooth)*0.12;
+  stereo.rSmooth+=(rRMS-stereo.rSmooth)*0.12;
+  stereo.corrSmooth+=(corr-stereo.corrSmooth)*0.08;
+
+  // ── Goniometer background ─────────────────────────────────────────────────
+  // Outer circle
+  stctx.beginPath(); stctx.arc(cx,cy,scopeR+1,0,Math.PI*2);
+  stctx.strokeStyle=`rgba(${rgb},0.12)`; stctx.lineWidth=1; stctx.stroke();
+  // Inner reference rings
+  [0.33,0.66,1.0].forEach(f=>{
+    stctx.beginPath(); stctx.arc(cx,cy,scopeR*f,0,Math.PI*2);
+    stctx.strokeStyle=`rgba(${rgb},0.06)`; stctx.lineWidth=0.5; stctx.stroke();
+  });
+  // L/R/M/S axis lines
+  const axes=[0,90,180,270,45,135,225,315];
+  axes.forEach(deg=>{
+    const rad=deg*Math.PI/180;
+    stctx.beginPath();
+    stctx.moveTo(cx,cy);
+    stctx.lineTo(cx+Math.cos(rad)*scopeR,cy+Math.sin(rad)*scopeR);
+    stctx.strokeStyle=deg%90===0?`rgba(${rgb},0.14)`:`rgba(${rgb},0.07)`;
+    stctx.lineWidth=0.5; stctx.stroke();
+  });
+  // Labels
+  stctx.fillStyle=`rgba(${rgb},0.35)`; stctx.font="500 9px 'Rajdhani',sans-serif";
+  const lblR=scopeR+14;
+  [['L',-90],['R',90],['M',0],['S',180]].forEach(([lbl,deg])=>{
+    const rad=(deg-90)*Math.PI/180;
+    stctx.textAlign='center';
+    stctx.fillText(lbl,cx+Math.cos(rad)*lblR,cy+Math.sin(rad)*lblR+4);
+  });
+
+  // ── Lissajous / goniometer trace ──────────────────────────────────────────
+  // Plot L+R (mid) on vertical axis, L-R (side) on horizontal axis.
+  // From mono FFT pseudo-stereo, derive L and R sample approximations.
+  const lim=Math.min(bufferLength*0.5,512);
+  stctx.beginPath();
+  let first=true;
+  for(let i=1;i<lim;i++){
+    const v=(dataArray[i]-128)/128;
+    const angle=(i/lim)*Math.PI*2;
+    const lv=v*Math.cos(angle)*1.4,rv=v*Math.sin(angle)*1.4;
+    const mid=(lv+rv)/Math.SQRT2,side=(lv-rv)/Math.SQRT2;
+    const sx=cx+side*scopeR,sy=cy-mid*scopeR;
+    first?stctx.moveTo(sx,sy):stctx.lineTo(sx,sy);
+    first=false;
+  }
+  const traceAlpha=0.25+rms*0.55;
+  stctx.strokeStyle=`hsla(${stereo.hue},${Math.round(50+rms*50)}%,${Math.round(45+rms*25)}%,${traceAlpha.toFixed(3)})`;
+  stctx.lineWidth=1.0; stctx.stroke();
+
+  // ── Correlation meter ─────────────────────────────────────────────────────
+  const cmY=cy+scopeR+28,cmW=scopeR*1.8,cmX=cx-cmW/2,cmH=8;
+  // Background
+  stctx.fillStyle='rgba(201,168,76,0.07)';
+  stctx.beginPath(); stctx.roundRect(cmX,cmY,cmW,cmH,4); stctx.fill();
+  // Correlation bar (centre=0, right=+1, left=-1)
+  const corrNorm=(stereo.corrSmooth+1)/2; // 0..1
+  const corrGrad=stctx.createLinearGradient(cmX,0,cmX+cmW,0);
+  corrGrad.addColorStop(0,'hsla(0,80%,50%,0.7)');
+  corrGrad.addColorStop(0.5,'hsla(60,80%,55%,0.7)');
+  corrGrad.addColorStop(1,'hsla(120,80%,45%,0.7)');
+  stctx.fillStyle=corrGrad;
+  const barStart=Math.min(cmX+cmW*0.5,cmX+cmW*corrNorm);
+  const barEnd=Math.max(cmX+cmW*0.5,cmX+cmW*corrNorm);
+  stctx.beginPath(); stctx.rect(barStart,cmY,barEnd-barStart,cmH); stctx.fill();
+  // Centre mark
+  stctx.fillStyle='rgba(255,255,255,0.4)'; stctx.fillRect(cmX+cmW/2-1,cmY-2,2,cmH+4);
+  // Labels
+  stctx.fillStyle='rgba(201,168,76,0.35)'; stctx.font="8px 'Rajdhani',sans-serif";
+  stctx.textAlign='left';  stctx.fillText('-1',cmX,cmY+cmH+13);
+  stctx.textAlign='center';stctx.fillText('Correlation  '+stereo.corrSmooth.toFixed(2),cx,cmY+cmH+13);
+  stctx.textAlign='right'; stctx.fillText('+1',cmX+cmW,cmY+cmH+13);
+
+  // ── L / R level bars ──────────────────────────────────────────────────────
+  const lbY=cmY+cmH+30,lbH=6,lbW=cmW*0.45;
+  const lbLX=cmX,lbRX=cx+cmW*0.05;
+  [[stereo.lSmooth,'L',lbLX],[stereo.rSmooth,'R',lbRX]].forEach(([lvl,label,bx])=>{
+    const lvlDb=lvl>0.0001?(20*Math.log10(lvl)).toFixed(1):null;
+    stctx.fillStyle='rgba(201,168,76,0.07)';
+    stctx.beginPath(); stctx.roundRect(bx,lbY,lbW,lbH,3); stctx.fill();
+    if(lvl>0.001){
+      const g=stctx.createLinearGradient(bx,0,bx+lbW,0);
+      g.addColorStop(0,`rgba(${rgb},0.55)`); g.addColorStop(1,`rgba(${rgb2},0.9)`);
+      stctx.fillStyle=g;
+      stctx.beginPath(); stctx.roundRect(bx,lbY,lbW*Math.min(lvl*4,1),lbH,3); stctx.fill();
+    }
+    stctx.fillStyle='rgba(201,168,76,0.4)'; stctx.font="8px 'Rajdhani',sans-serif";
+    stctx.textAlign=label==='L'?'left':'right';
+    stctx.fillText(`${label}  ${lvlDb?lvlDb+' dB':'—'}`,label==='L'?bx:bx+lbW,lbY-5);
+  });
+
+  // ── Width indicator ───────────────────────────────────────────────────────
+  const widthEst=Math.sqrt(Math.max(0,1-stereo.corrSmooth));
+  stctx.fillStyle=`rgba(${rgb2},0.35)`;
+  stctx.font="8px 'Rajdhani',sans-serif"; stctx.textAlign='center';
+  stctx.fillText(`Width  ${(widthEst*100).toFixed(0)}%`,cx,lbY+lbH+18);
+}
+
+// ── MAIN DRAW LOOP ────────────────────────────────────────────────────────────
+let lastPeakVal=0;
+
+function draw(){
+  requestAnimationFrame(draw);
+  if(!analyser) return;
+
+  analyser.getByteFrequencyData(dataArray);
+
+  const rms = micMuted ? 0 : getRMS();
+
+  // Peak bin search
+  let peakBin=1, peakVal=0;
+  if(!micMuted){
+    const lim=Math.floor(bufferLength*0.5);
+    for(let i=2;i<lim;i++) if(dataArray[i]>peakVal){peakVal=dataArray[i];peakBin=i;}
+  }
+  lastPeakVal=peakVal;
+
+  const peak = micMuted ? null : findTruePeak(rms);
+
+  // Hz readout
+  if(peak){
+    const hz=Math.round(peak.bin*sampleRate/analyser.fftSize);
+    if(lastPeakHz===0) lastPeakHz=hz;
+    else if(Math.abs(hz-lastPeakHz)>5) lastPeakHz=lastPeakHz*0.72+hz*0.28;
+    hzBig.textContent=Math.round(lastPeakHz);
+  } else {
+    hzBig.textContent='—'; lastPeakHz=0;
+  }
+
+  // Meters
+  updateMeters(rms, peakVal);
+
+  // VU
+  vuFill.style.width = micMuted ? '0%' : Math.min(rms*320,100)+'%';
+
+  // Warnings
+  if(!micMuted) updateWarn(rms,peakVal);
+  else warnEl.classList.remove('visible');
+
+  // Prominent readout (spectrum mode)
+  if(mode==='spectrum') updateProminentReadout(micMuted?null:peak);
+
+  // Render active visualiser
+  switch(mode){
+    case 'chladni':  drawChladni(rms,peakVal);  break;
+    case 'radial':   drawRadial(rms);             break;
+    case 'liquid':   drawLiquid(rms);             break;
+    case 'spectrum': drawSpectrum(rms,peakVal);   break;
+    case 'hologram': drawHologram(rms,peak);      break;
+    case 'emf':      drawEMF(rms);                break;
+    case 'mesh':     drawMesh(rms);               break;
+    case 'stereo':   drawStereo(rms);             break;
+  }
+}
+
+// ── Init — called after ALL let/const declarations to avoid TDZ errors ────────
+resizeAll();
+</script>
+</body>
+</html>
